@@ -71,6 +71,46 @@ def screen_size() -> tuple[int, int]:
     return user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
 
 
+def primary_screen_rect() -> tuple[int, int, int, int]:
+    w, h = screen_size()
+    return 0, 0, w, h
+
+
+GAME_CLASS = "POEWindowClass"
+GAME_TITLES = ("Path of Exile 2",)
+
+user32.FindWindowW.restype = wintypes.HWND
+user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+user32.GetClientRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+user32.ClientToScreen.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.POINT)]
+user32.IsIconic.argtypes = [wintypes.HWND]
+user32.IsWindowVisible.argtypes = [wintypes.HWND]
+
+
+def find_game_window() -> int:
+    """Fenêtre de PoE2 (classe POEWindowClass, titre « Path of Exile 2 »), 0 si absente."""
+    for title in GAME_TITLES:
+        hwnd = user32.FindWindowW(GAME_CLASS, title)
+        if hwnd:
+            return hwnd
+    return user32.FindWindowW(GAME_CLASS, None) or 0
+
+
+def game_client_rect():
+    """Zone cliente du jeu en pixels écran, None si le jeu est absent, caché ou réduit."""
+    from .geometry import Rect
+
+    hwnd = find_game_window()
+    if not hwnd or user32.IsIconic(hwnd) or not user32.IsWindowVisible(hwnd):
+        return None
+    rc = wintypes.RECT()
+    if not user32.GetClientRect(hwnd, ctypes.byref(rc)) or rc.right <= 0 or rc.bottom <= 0:
+        return None
+    origin = wintypes.POINT(0, 0)
+    user32.ClientToScreen(hwnd, ctypes.byref(origin))
+    return Rect(origin.x, origin.y, rc.right, rc.bottom)
+
+
 def root_hwnd(widget) -> int:
     """Fenêtre Win32 de premier niveau d'un widget tkinter."""
     return user32.GetAncestor(wintypes.HWND(widget.winfo_id()), GA_ROOT)

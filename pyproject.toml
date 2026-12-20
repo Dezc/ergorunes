@@ -1,6 +1,6 @@
 [project]
 name = "ergorunes"
-version = "0.1.0"
+version = "0.2.0"
 description = "Prix poe.ninja du panneau Runeshape Combinations (Path of Exile 2)"
 requires-python = ">=3.12"
 

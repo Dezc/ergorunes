@@ -15,6 +15,8 @@ from .matching import normalize
 log = logging.getLogger(__name__)
 
 NINJA_URL = "https://poe.ninja/poe2/api/economy/exchange/current/overview"
+NINJA_INDEX_URL = "https://poe.ninja/poe2/api/data/index-state"
+AUTO = "auto"
 # User-Agent générique, sans aucune donnée personnelle.
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
 # Même une demande explicite ne relance pas poe.ninja moins de 5 min après la précédente.
@@ -46,6 +48,25 @@ def prices_from_responses(responses: dict) -> tuple[dict, float | None]:
                 continue
             prices.setdefault(name, {"chaos": float(value) * factor, "type": typ})
     return prices, chaos_per_divine
+
+
+def pick_league(index: dict) -> str | None:
+    """Ligue en cours d'après l'index de poe.ninja : la première ligue d'économie non hardcore,
+    non privée et indexée (la ligue de défi), à défaut la première non hardcore hors Standard."""
+    leagues = [lg for lg in index.get("economyLeagues", []) if not lg.get("hardcore") and not lg.get("isPrivate")]
+    for lg in leagues:
+        if lg.get("indexed"):
+            return lg["name"]
+    for lg in leagues:
+        if lg.get("name") != "Standard":
+            return lg["name"]
+    return leagues[0]["name"] if leagues else None
+
+
+def fetch_current_league(timeout: float = 15.0) -> str | None:
+    req = urllib.request.Request(NINJA_INDEX_URL, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return pick_league(json.loads(resp.read().decode("utf-8")))
 
 
 def fetch_type(league: str, typ: str, timeout: float = 15.0) -> dict:
@@ -127,9 +148,13 @@ class PriceBook:
 class PriceStore:
     """Cache des prix et règle « au plus une interrogation de poe.ninja par heure »."""
 
-    def __init__(self, cache_file: Path, league: str, types: list[str], fetcher=fetch_all, clock=time.time):
+    def __init__(self, cache_file: Path, league: str, types: list[str], fetcher=fetch_all, clock=time.time,
+                 league_finder=fetch_current_league):
         self.cache_file = Path(cache_file)
-        self.league = league
+        self.league_cfg = league or AUTO
+        # ligue effective : celle de la config, ou en auto celle du cache puis de poe.ninja
+        self.league = "" if self.league_cfg == AUTO else self.league_cfg
+        self._league_finder = league_finder
         self.types = list(types)
         self._fetcher = fetcher
         self._clock = clock
@@ -150,9 +175,11 @@ class PriceStore:
             return False
         book = PriceBook.from_json(data)
         self.last_attempt = data.get("last_attempt") or book.fetched_at
-        if book.league and book.league != self.league:
-            log.info("Cache pour la ligue %r, config %r : prix ignorés", book.league, self.league)
+        if self.league_cfg != AUTO and book.league and book.league != self.league_cfg:
+            log.info("Cache pour la ligue %r, config %r : prix ignorés", book.league, self.league_cfg)
             return False
+        if self.league_cfg == AUTO:
+            self.league = book.league
         with self._lock:
             self.book = book
         return True
@@ -186,6 +213,19 @@ class PriceStore:
             if wait > 0:
                 return f"Prix déjà récents, prochain rafraîchissement possible dans {int(wait // 60) + 1} min"
             self.last_attempt = self._clock()
+            if self.league_cfg == AUTO:
+                try:
+                    found = self._league_finder()
+                except Exception as exc:
+                    log.warning("Ligue en cours introuvable sur poe.ninja : %s", exc)
+                    found = None
+                if found:
+                    if found != self.league:
+                        log.info("Ligue en cours : %s", found)
+                    self.league = found
+            if not self.league:
+                self._save_attempt_only()
+                return "Ligue inconnue (poe.ninja ne répond pas), réessai dans une heure"
             log.info("Interrogation de poe.ninja (%d types, ligue %s)", len(self.types), self.league)
             responses = self._fetcher(self.league, self.types)
             if not responses:
@@ -194,7 +234,7 @@ class PriceStore:
             book = PriceBook.from_responses(responses, league=self.league, fetched_at=self._clock())
             # Types en échec : on garde leurs anciens prix.
             missing = [t for t in self.types if t not in responses]
-            if missing:
+            if missing and self.book.league == book.league:
                 for name, entry in self.book.prices.items():
                     if entry.get("type") in missing:
                         book.prices.setdefault(name, entry)

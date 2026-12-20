@@ -58,3 +58,14 @@ Objet non reconnu : la ligne apparaît avec « ? » en fin de classement. Prix i
 Bibliothèques exactes (raccourci global, capture, OCR depuis Python, fenêtres transparentes non cliquables et sans
 focus), position et style précis du tooltip de droite (sans masquer durablement les objectifs de map : il disparaît
 seul), structure du code, tests.
+
+## Évolutions (2026-12-20, après l'essai en jeu)
+
+- Raccourci : **Ctrl+E** (Ctrl+Alt+D était tenu par Exiled Exchange 2).
+- **Tooltip de droite retiré** : les étiquettes à côté des lignes suffisent. Les points 2 et 3 de « Ce que voit Tom »
+  ne portent plus que sur les étiquettes.
+- **Toutes résolutions** : la zone fixe devient une bande calculée depuis la fenêtre du jeu, en fractions de sa
+  hauteur (zone forcée encore possible dans `config.json`). Agrandissement ×2 avant l'OCR sous 1300 px de haut.
+  Seules les lignes alignées à droite sur la colonne des noms reconnus sont gardées.
+- **Ligue en auto** : la ligue en cours d'après l'index de poe.ninja.
+- **Partage** : exécutable PyInstaller zippé (`build.ps1`) pour des amis sans Python.

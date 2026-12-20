@@ -26,27 +26,28 @@ class OcrLine:
 _local = threading.local()
 
 
-def _engine(lang_tag: str | None):
+def _engine():
+    """Anglais s'il est installé (noms du jeu en anglais), sinon la langue du profil Windows."""
     eng = getattr(_local, "engine", None)
     if eng is not None:
         return eng
-    from winrt.windows.globalization import Language
     from winrt.windows.media.ocr import OcrEngine
 
     eng = None
-    if lang_tag:
-        lang = Language(lang_tag)
-        if OcrEngine.is_language_supported(lang):
+    for lang in OcrEngine.available_recognizer_languages:
+        if lang.language_tag.lower().startswith("en"):
             eng = OcrEngine.try_create_from_language(lang)
+            break
     if eng is None:
         eng = OcrEngine.try_create_from_user_profile_languages()
     if eng is None:
         raise OcrUnavailable("Aucune langue OCR Windows installée")
+    log.info("OCR Windows, langue %s", eng.recognizer_language.language_tag)
     _local.engine = eng
     return eng
 
 
-async def _recognize(img: Image.Image, lang_tag: str | None):
+async def _recognize(img: Image.Image):
     from winrt.windows.graphics.imaging import BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap
     from winrt.windows.storage.streams import DataWriter
 
@@ -57,12 +58,17 @@ async def _recognize(img: Image.Image, lang_tag: str | None):
     bitmap = SoftwareBitmap.create_copy_from_buffer(
         writer.detach_buffer(), BitmapPixelFormat.BGRA8, w, h, BitmapAlphaMode.PREMULTIPLIED
     )
-    return await _engine(lang_tag).recognize_async(bitmap)
+    return await _engine().recognize_async(bitmap)
 
 
-def recognize(img: Image.Image, lang_tag: str | None = "fr-FR") -> list[OcrLine]:
-    """Lignes lues dans l'image, avec leur rectangle (coordonnées de l'image)."""
-    result = asyncio.run(_recognize(img, lang_tag))
+def recognize(img: Image.Image, upscale: int = 1) -> list[OcrLine]:
+    """Lignes lues dans l'image, avec leur rectangle (coordonnées de l'image d'origine).
+
+    upscale > 1 : l'image est agrandie avant l'OCR (petites résolutions), les rectangles ramenés ensuite.
+    """
+    if upscale > 1:
+        img = img.resize((img.width * upscale, img.height * upscale), Image.LANCZOS)
+    result = asyncio.run(_recognize(img))
     lines = []
     for line in result.lines:
         words = list(line.words)
@@ -73,5 +79,6 @@ def recognize(img: Image.Image, lang_tag: str | None = "fr-FR") -> list[OcrLine]
         y0 = min(r.y for r in rects)
         x1 = max(r.x + r.width for r in rects)
         y1 = max(r.y + r.height for r in rects)
-        lines.append(OcrLine(line.text, x0, y0, x1 - x0, y1 - y0))
+        k = float(upscale)
+        lines.append(OcrLine(line.text, x0 / k, y0 / k, (x1 - x0) / k, (y1 - y0) / k))
     return lines

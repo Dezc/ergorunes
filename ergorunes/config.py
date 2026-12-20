@@ -28,16 +28,13 @@ NINJA_TYPES = [
 ]
 
 DEFAULTS = {
-    "ligue": "Conquerors of Wraeclast",
-    # Zone lue, en pixels écran (jeu en 3840x1600 plein écran fenêtré).
-    "zone": {"x": 75, "y": 223, "largeur": 735, "hauteur": 805},
+    # « auto » : la ligue en cours selon poe.ninja ; sinon le nom exact (« Standard »...).
+    "ligue": "auto",
+    # « auto » : bande à gauche de la fenêtre du jeu, proportionnelle à sa hauteur.
+    # Pour forcer une zone (pixels écran) : {"x": 75, "y": 223, "largeur": 735, "hauteur": 805}.
+    "zone": "auto",
     "raccourci": "ctrl+e",
     "duree_affichage_s": 10,
-    # Étiquettes de prix à droite des lignes : décalage depuis le bord droit de la zone.
-    "etiquettes": {"decalage_x": 14},
-    # Tooltip du côté droit, à gauche de la liste des objectifs de map : distance au bord droit
-    # de l'écran et position du haut (pixels écran).
-    "tooltip": {"marge_droite": 540, "haut": 560},
     # Rapprochement OCR -> noms poe.ninja (0 à 1).
     "seuil_rapprochement": 0.8,
     "types_ninja": NINJA_TYPES,

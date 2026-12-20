@@ -1,20 +1,8 @@
 {
-  "ligue": "Conquerors of Wraeclast",
-  "zone": {
-    "x": 75,
-    "y": 223,
-    "largeur": 735,
-    "hauteur": 805
-  },
+  "ligue": "auto",
+  "zone": "auto",
   "raccourci": "ctrl+e",
   "duree_affichage_s": 10,
-  "etiquettes": {
-    "decalage_x": 14
-  },
-  "tooltip": {
-    "marge_droite": 540,
-    "haut": 560
-  },
   "seuil_rapprochement": 0.8,
   "types_ninja": [
     "Currency",

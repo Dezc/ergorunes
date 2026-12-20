@@ -34,18 +34,30 @@ class Entry:
         return (self.qty, self.name or self.text)
 
 
-def analyze(lines: list[OcrLine], matcher: NameMatcher, book: PriceBook, origin: tuple[float, float] = (0, 0)) -> list[Entry]:
-    """Objets lus, dans l'ordre de l'écran (de haut en bas). Les parasites OCR sont écartés."""
+def analyze(
+    lines: list[OcrLine],
+    matcher: NameMatcher,
+    book: PriceBook,
+    origin: tuple[float, float] = (0, 0),
+    column_tol: float | None = None,
+) -> list[Entry]:
+    """Objets lus, dans l'ordre de l'écran (de haut en bas).
+
+    Les lignes du panneau sont alignées à droite : la colonne est donnée par le bord droit médian des
+    lignes reconnues, et seules les lignes alignées sur elle (à `column_tol` pixels près) sont gardées.
+    Une ligne « <n>x <nom inconnu> » alignée sur la colonne reste, avec « ? ». Sans aucune ligne
+    reconnue, rien n'est gardé.
+    """
     ox, oy = origin
-    entries = []
+    candidates = []
     for line in sorted(lines, key=lambda ln: ln.y):
         parsed = parse_line(line.text)
         if parsed is None:
             continue
         name, score = matcher.match(parsed.name)
         if name is None and not (parsed.has_qty and len(parsed.name) >= 3):
-            continue  # ni quantité ni nom connu : bruit (« o », bouts de cadre)
-        entries.append(
+            continue  # ni quantité ni nom connu : bruit (« o », icônes, titres)
+        candidates.append(
             Entry(
                 qty=parsed.qty,
                 text=parsed.name,
@@ -58,7 +70,14 @@ def analyze(lines: list[OcrLine], matcher: NameMatcher, book: PriceBook, origin:
                 h=line.h,
             )
         )
-    return entries
+    known = [e for e in candidates if e.name is not None]
+    if not known:
+        return []
+    if column_tol is None:
+        return candidates
+    rights = sorted(e.x + e.w for e in known)
+    column = rights[len(rights) // 2]
+    return [e for e in candidates if abs(e.x + e.w - column) <= column_tol]
 
 
 def rank(entries: list[Entry]) -> list[Entry]:

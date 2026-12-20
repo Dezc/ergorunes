@@ -8,6 +8,7 @@ import tkinter as tk
 
 from . import capture, ocr, winapi
 from .analysis import Entry, analyze
+from .geometry import Layout, screen_layout
 from .fmt import format_age
 from .matching import NameMatcher
 from .paths import PRICES_FILE
@@ -32,12 +33,15 @@ class Reader:
                 self._matcher_book = book
             return self._matcher
 
-    def read_image(self, img, book: PriceBook) -> tuple[list[Entry], dict]:
-        zone = self.cfg["zone"]
+    def read_band(self, img, layout: Layout, book: PriceBook) -> tuple[list[Entry], dict]:
+        """img : image de la bande lue (layout.band), en pixels écran."""
         t0 = time.perf_counter()
-        lines = ocr.recognize(img)
+        lines = ocr.recognize(img, upscale=layout.upscale)
         t1 = time.perf_counter()
-        entries = analyze(lines, self.matcher(book), book, origin=(int(zone["x"]), int(zone["y"])))
+        entries = analyze(
+            lines, self.matcher(book), book,
+            origin=(layout.band.x, layout.band.y), column_tol=layout.unit * 0.025,
+        )
         t2 = time.perf_counter()
         return entries, {"ocr_s": t1 - t0, "analyse_s": t2 - t1, "lignes_ocr": [ln.text for ln in lines]}
 
@@ -46,6 +50,7 @@ class App:
     def __init__(self, cfg: dict):
         self.cfg = cfg
         self.store = PriceStore(PRICES_FILE, cfg["ligue"], cfg["types_ninja"])
+        self.layout: Layout | None = None
         self.reader = Reader(cfg)
         self.events: queue.Queue = queue.Queue()
         self.busy = False
@@ -66,7 +71,7 @@ class App:
         self.root.withdraw()
         from .overlay import Overlay
 
-        self.overlay = Overlay(self.root, self.cfg)
+        self.overlay = Overlay(self.root)
 
         self.hotkey = winapi.HotkeyThread(
             self.cfg["raccourci"],
@@ -128,27 +133,40 @@ class App:
         book = self.store.snapshot()
 
         def work():
+            layout = None
             try:
-                img = capture.grab_screen(self.cfg["zone"])
-                entries, info = self.reader.read_image(img, book)
-                log.info("Lecture : %d objets en %.2f s (OCR %s)", len(entries), info["ocr_s"], info["lignes_ocr"])
-                self.events.put(("result", (entries, visible_before, None)))
+                layout = screen_layout(self.cfg["zone"])
+                img = capture.grab_screen(layout.band)
+                entries, info = self.reader.read_band(img, layout, book)
+                log.info(
+                    "Lecture : %d objets en %.2f s (jeu %s, bande %s, x%d, OCR %s)",
+                    len(entries), info["ocr_s"], layout.game, layout.band, layout.upscale, info["lignes_ocr"],
+                )
+                self.events.put(("result", (entries, layout, visible_before, None)))
             except Exception:
                 log.exception("Lecture en échec")
-                self.events.put(("result", ([], visible_before, "Erreur de lecture (voir le journal)")))
+                self.events.put(("result", ([], layout, visible_before, "Erreur de lecture (voir le journal)")))
 
         threading.Thread(target=work, name="ergorunes-lecture", daemon=True).start()
 
     def _on_result(self, arg):
-        entries, visible_before, error = arg
+        entries, layout, visible_before, error = arg
         self.busy = False
         keys = tuple(e.key for e in entries)
         if visible_before and entries and keys == self.shown_keys:
             # Même écran qu'affiché : le second appui ferme.
             self.shown_keys = None
             return
-        message = error or (None if entries else "Aucune ligne lue · panneau Runeshape ouvert ?")
-        self.overlay.show(entries, self.store.snapshot().age_s(), message)
+        if layout is None:
+            layout = screen_layout("auto")
+        book = self.store.snapshot()
+        if error:
+            message = error
+        elif not book.prices:
+            message = "ErgoRunes : prix poe.ninja pas encore chargés"
+        else:
+            message = "ErgoRunes : aucun objet reconnu · panneau Runeshape ouvert ?"
+        self.overlay.show(entries, layout, None if entries else message)
         self.shown_keys = keys
         delay = float(self.cfg["duree_affichage_s"]) if entries else min(4.0, float(self.cfg["duree_affichage_s"]))
         self._hide_job = self.root.after(int(delay * 1000), self._on_timeout)

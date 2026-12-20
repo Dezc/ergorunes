@@ -7,7 +7,7 @@ from ergorunes.prices import PriceBook, PriceStore, prices_from_responses
 
 from .conftest import NINJA
 
-LEAGUE = "Conquerors of Wraeclast"
+LEAGUE = "Conquerors of Wraeclast"  # ligue fixée (hors mode auto)
 
 
 def _responses():
@@ -122,3 +122,53 @@ def test_cache_autre_ligue_ignore(tmp_path, book):
     store = PriceStore(path, LEAGUE, NINJA_TYPES)
     assert not store.load_cache()
     assert store.is_stale()
+
+
+def test_ligue_en_cours_depuis_l_index():
+    from ergorunes.prices import pick_league
+
+    from .conftest import FIXTURES
+
+    index = json.loads((FIXTURES / "index-state.json").read_text(encoding="utf-8"))
+    assert pick_league(index) == "Conquerors of Wraeclast"
+    assert pick_league({"economyLeagues": [{"name": "Standard", "hardcore": False}]}) == "Standard"
+    assert pick_league({}) is None
+
+
+def test_ligue_auto(tmp_path):
+    clock = [1_000_000.0]
+    asked = []
+
+    def fetcher(league, types):
+        asked.append(league)
+        return _responses()
+
+    finder_calls = []
+    store = PriceStore(tmp_path / "p.json", "auto", NINJA_TYPES, fetcher=fetcher, clock=lambda: clock[0],
+                       league_finder=lambda: finder_calls.append(1) or "Nouvelle Ligue")
+    store.refresh()
+    assert asked == ["Nouvelle Ligue"] and store.snapshot().league == "Nouvelle Ligue"
+    # au redémarrage, la ligue vient du cache, sans interroger poe.ninja
+    again = PriceStore(tmp_path / "p.json", "auto", NINJA_TYPES, league_finder=lambda: 1 / 0)
+    assert again.load_cache() and again.league == "Nouvelle Ligue"
+
+
+def test_ligue_auto_index_en_echec_garde_la_ligue_du_cache(tmp_path):
+    clock = [1_000_000.0]
+    asked = []
+    store = PriceStore(tmp_path / "p.json", "auto", NINJA_TYPES,
+                       fetcher=lambda lg, ty: asked.append(lg) or _responses(), clock=lambda: clock[0],
+                       league_finder=lambda: "A")
+    store.refresh()
+    clock[0] += 3601
+    store._league_finder = lambda: (_ for _ in ()).throw(OSError("réseau"))
+    store.refresh()
+    assert asked == ["A", "A"]
+
+
+def test_ligue_auto_inconnue(tmp_path):
+    calls = []
+    store = PriceStore(tmp_path / "p.json", "auto", NINJA_TYPES, fetcher=lambda lg, ty: calls.append(1) or {},
+                       league_finder=lambda: None)
+    assert "Ligue inconnue" in store.refresh()
+    assert calls == []

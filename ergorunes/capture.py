@@ -1,25 +1,33 @@
-"""Capture de la zone du panneau, depuis l'écran ou depuis une image (modes dry et demo)."""
+"""Capture de la bande lue, depuis l'écran ou depuis une image (modes dry et demo)."""
 
 from pathlib import Path
 
 from PIL import Image
 
-
-def zone_box(zone: dict) -> tuple[int, int, int, int]:
-    x, y = int(zone["x"]), int(zone["y"])
-    return x, y, x + int(zone["largeur"]), y + int(zone["hauteur"])
+from .geometry import Layout, Rect, layout_for
 
 
-def grab_screen(zone: dict) -> Image.Image:
+def grab_screen(band: Rect) -> Image.Image:
     import mss
 
-    x0, y0, x1, y1 = zone_box(zone)
     with mss.mss() as sct:
-        shot = sct.grab({"left": x0, "top": y0, "width": x1 - x0, "height": y1 - y0})
+        shot = sct.grab({"left": band.x, "top": band.y, "width": band.w, "height": band.h})
     return Image.frombytes("RGB", shot.size, shot.bgra, "raw", "BGRX")
 
 
-def crop_image(path: Path, zone: dict) -> Image.Image:
-    """L'image a les coordonnées de l'écran : on y découpe la même zone."""
+def load_screen_image(path: Path, scale: float = 1.0) -> Image.Image:
+    """Capture d'écran sur disque (coordonnées de l'écran), éventuellement réduite (test d'autres résolutions)."""
     with Image.open(path) as img:
-        return img.convert("RGB").crop(zone_box(zone))
+        img = img.convert("RGB")
+    if scale != 1.0:
+        img = img.resize((round(img.width * scale), round(img.height * scale)), Image.LANCZOS)
+    return img
+
+
+def image_layout(img: Image.Image, zone_cfg="auto") -> Layout:
+    """L'image tient lieu d'écran : le jeu occupe toute sa hauteur, depuis (0, 0)."""
+    return layout_for(Rect(0, 0, img.width, img.height), zone_cfg)
+
+
+def crop_band(img: Image.Image, band: Rect) -> Image.Image:
+    return img.crop((band.x, band.y, band.right, band.bottom))

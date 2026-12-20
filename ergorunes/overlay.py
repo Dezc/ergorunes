@@ -1,7 +1,8 @@
-"""Fenêtres d'affichage par-dessus le jeu : étiquettes à droite des lignes et tooltip du côté droit.
+"""Étiquettes de prix par-dessus le jeu, à droite de chaque ligne du panneau.
 
-Les deux fenêtres sont créées une fois, rendues passives (jamais de focus, clics transmis
-à ce qui est dessous), puis montrées et cachées par Win32 sans jamais être activées.
+La fenêtre est créée une fois, rendue passive (jamais de focus, clics transmis à ce qui est
+dessous), puis montrée et cachée par Win32 sans jamais être activée. Les tailles suivent la
+hauteur du jeu.
 """
 
 import logging
@@ -9,12 +10,13 @@ import tkinter as tk
 import tkinter.font as tkfont
 
 from . import winapi
-from .analysis import Entry, rank
-from .fmt import format_age, format_chaos
+from .analysis import Entry, best
+from .fmt import format_chaos
+from .geometry import Layout
 
 log = logging.getLogger(__name__)
 
-KEY = "#ff00fe"  # couleur rendue transparente dans la fenêtre des étiquettes
+KEY = "#ff00fe"  # couleur rendue transparente
 BG = "#15120e"
 BG_BEST = "#2b2210"
 BORDER = "#4d4128"
@@ -22,6 +24,12 @@ GOLD = "#f6c544"
 TEXT = "#ece5d3"
 DIM = "#9a9283"
 FAMILY = "Segoe UI"
+
+# Tailles en fractions de la hauteur du jeu (valeurs validées en 1600 px de haut).
+FONT_H = 24 / 1600
+FONT_BEST_H = 30 / 1600
+FONT_MSG_H = 20 / 1600
+GAP_H = 29 / 1600  # écart entre le bord droit des lignes et les étiquettes
 
 
 def _rounded(canvas: tk.Canvas, x0, y0, x1, y1, r, **kw):
@@ -73,124 +81,69 @@ class PassiveWindow:
 
 
 class Overlay:
-    def __init__(self, root: tk.Misc, cfg: dict):
-        self.cfg = cfg
-        self.font = tkfont.Font(root=root, family=FAMILY, size=-24, weight="bold")
-        self.font_best = tkfont.Font(root=root, family=FAMILY, size=-30, weight="bold")
-        self.font_small = tkfont.Font(root=root, family=FAMILY, size=-18)
-        self.font_title = tkfont.Font(root=root, family=FAMILY, size=-19, weight="bold")
+    def __init__(self, root: tk.Misc):
+        self.root = root
         self.labels = PassiveWindow(root, transparent_key=True)
-        self.tip = PassiveWindow(root, transparent_key=False, alpha=0.94)
+        self._fonts: dict[tuple, tkfont.Font] = {}
+
+    def _font(self, unit: float, frac: float, bold: bool = True) -> tkfont.Font:
+        px = max(11, round(unit * frac))
+        key = (px, bold)
+        if key not in self._fonts:
+            self._fonts[key] = tkfont.Font(root=self.root, family=FAMILY, size=-px, weight="bold" if bold else "normal")
+        return self._fonts[key]
 
     @property
     def visible(self) -> bool:
-        return self.labels.visible or self.tip.visible
+        return self.labels.visible
 
     def hide(self):
         self.labels.hide()
-        self.tip.hide()
 
     def destroy(self):
         self.labels.destroy()
-        self.tip.destroy()
 
-    # -- affichage -----------------------------------------------------------
-    def show(self, entries: list[Entry], price_age_s: float | None, message: str | None = None, footer: str | None = None):
+    def show(self, entries: list[Entry], layout: Layout, message: str | None = None):
+        """Une étiquette par ligne, la plus chère en doré ; sans ligne, un court message près du panneau."""
         self.hide()
-        ranked = rank(entries)
-        top = ranked[0] if ranked and ranked[0].total is not None else None
-        if entries:
-            self._draw_labels(entries, top)
-        self._draw_tip(ranked, top, price_age_s, message, footer)
-        if entries:
+        unit = layout.unit
+        c = self.labels.canvas
+        c.delete("all")
+        padx, pady = max(6, round(unit * 10 / 1600)), max(2, round(unit * 3 / 1600))
+        radius = max(4, round(unit * 8 / 1600))
+        if not entries:
+            font = self._font(unit, FONT_MSG_H)
+            text = message or "Aucun objet reconnu"
+            th = font.metrics("linespace")
+            w, h = font.measure(text) + 2 * padx + 4, th + 2 * pady + 4
+            x, y = layout.game.x + round(unit * 0.05), layout.game.y + round(unit * 0.10)
+            self.labels.place(x, y, w, h)
+            _rounded(c, 1, 1, w - 2, h - 2, radius, fill=BG, outline=BORDER)
+            c.create_text(1 + padx, h / 2, text=text, anchor="w", font=font, fill=DIM)
             self.labels.show()
-        self.tip.show()
+            return
 
-    def _draw_labels(self, entries: list[Entry], top: Entry | None):
-        zone = self.cfg["zone"]
-        margin = 30
-        x0 = int(zone["x"]) + int(zone["largeur"]) + int(self.cfg["etiquettes"]["decalage_x"])
-        y0 = int(zone["y"]) - margin
-        h = int(zone["hauteur"]) + 2 * margin
+        top = best(entries)
+        font, font_best = self._font(unit, FONT_H), self._font(unit, FONT_BEST_H)
         items = []
         for e in entries:
             is_top = e is top
-            font = self.font_best if is_top else self.font
-            text = format_chaos(e.total)
-            items.append((e, text, font, is_top))
-        padx, pady = 10, 3
-        w = max(f.measure(t) for _, t, f, _ in items) + 2 * padx + 4
-        self.labels.place(x0, y0, w, h)
-        c = self.labels.canvas
-        c.delete("all")
-        for e, text, font, is_top in items:
+            f = font_best if is_top else font
+            items.append((e, format_chaos(e.total), f, is_top))
+        margin = font_best.metrics("linespace")
+        x0 = round(max(e.x + e.w for e in entries) + unit * GAP_H)
+        y0 = round(min(e.y for e in entries) - margin)
+        y1 = round(max(e.y + e.h for e in entries) + margin)
+        w = max(f.measure(t) for _, t, f, _ in items) + 2 * padx + 6
+        self.labels.place(x0, y0, w, y1 - y0)
+        for e, text, f, is_top in items:
             cy = e.y + e.h / 2 - y0
-            th = font.metrics("linespace")
-            bw = font.measure(text) + 2 * padx
+            th = f.metrics("linespace")
+            bw = f.measure(text) + 2 * padx
             _rounded(
-                c, 1, cy - th / 2 - pady, 1 + bw, cy + th / 2 + pady, 8,
+                c, 1, cy - th / 2 - pady, 1 + bw, cy + th / 2 + pady, radius,
                 fill=BG_BEST if is_top else BG, outline=GOLD if is_top else BORDER, width=2 if is_top else 1,
             )
             color = GOLD if is_top else (DIM if e.total is None else TEXT)
-            c.create_text(1 + padx, cy, text=text, anchor="w", font=font, fill=color)
-
-    def _draw_tip(self, ranked: list[Entry], top: Entry | None, price_age_s, message, footer=None):
-        pad, gap = 18, 36
-        title = "Runeshape · valeur en chaos"
-        if footer is None:
-            footer = "Prix poe.ninja · " + format_age(price_age_s) if price_age_s is not None else "Prix poe.ninja indisponibles"
-        rows = []
-        for e in ranked:
-            is_top = e is top
-            font = self.font_best if is_top else self.font
-            unit = f"  {format_chaos(e.unit)}/u" if (e.qty > 1 and e.unit is not None) else ""
-            if e.name is None:
-                unit = "  (non reconnu)"
-            elif e.unit is None:
-                unit = "  (sans prix)"
-            rows.append((e, e.label, unit, format_chaos(e.total), font, is_top))
-        if message:
-            rows_w = self.font.measure(message)
-        else:
-            rows_w = 0
-        name_w = max((f.measure(lbl) + self.font_small.measure(u) for _, lbl, u, _, f, _ in rows), default=0)
-        val_w = max((f.measure(v) for _, _, _, v, f, _ in rows), default=0)
-        bar = 6
-        inner = max(bar + 10 + name_w + gap + val_w, rows_w, self.font_title.measure(title), self.font_small.measure(footer))
-        w = int(inner + 2 * pad)
-        row_h = {True: self.font_best.metrics("linespace") + 14, False: self.font.metrics("linespace") + 8}
-        title_h = self.font_title.metrics("linespace") + 10
-        foot_h = self.font_small.metrics("linespace") + 8
-        body_h = sum(row_h[r[5]] for r in rows) + (self.font.metrics("linespace") + 8 if message else 0)
-        h = int(pad + title_h + body_h + 6 + foot_h + pad)
-
-        sw, _ = winapi.screen_size()
-        tcfg = self.cfg["tooltip"]
-        x = sw - int(tcfg["marge_droite"]) - w
-        y = int(tcfg["haut"])
-        self.tip.place(x, y, w, h)
-        c = self.tip.canvas
-        c.delete("all")
-        c.create_rectangle(0, 0, w - 1, h - 1, outline=BORDER, width=2)
-        cy = pad
-        c.create_text(pad, cy, text=title, anchor="nw", font=self.font_title, fill=DIM)
-        cy += title_h
-        if message:
-            c.create_text(pad, cy + 4, text=message, anchor="nw", font=self.font, fill=TEXT)
-            cy += self.font.metrics("linespace") + 8
-        for e, lbl, unit, val, font, is_top in rows:
-            rh = row_h[is_top]
-            mid = cy + rh / 2
-            if is_top:
-                c.create_rectangle(pad - 8, cy + 2, w - pad + 8, cy + rh - 2, fill=BG_BEST, outline=GOLD, width=2)
-                c.create_rectangle(pad - 8, cy + 2, pad - 8 + bar, cy + rh - 2, fill=GOLD, outline=GOLD)
-            color = GOLD if is_top else (DIM if e.total is None else TEXT)
-            tx = pad + bar + 10
-            c.create_text(tx, mid, text=lbl, anchor="w", font=font, fill=color)
-            if unit:
-                c.create_text(tx + font.measure(lbl), mid + 2, text=unit, anchor="w", font=self.font_small, fill=DIM)
-            c.create_text(w - pad, mid, text=val, anchor="e", font=font, fill=color)
-            cy += rh
-        cy += 6
-        c.create_line(pad, cy, w - pad, cy, fill=BORDER)
-        c.create_text(pad, cy + 4, text=footer, anchor="nw", font=self.font_small, fill=DIM)
+            c.create_text(1 + padx, cy, text=text, anchor="w", font=f, fill=color)
+        self.labels.show()

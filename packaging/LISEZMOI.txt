@@ -1,0 +1,36 @@
+ErgoRunes · prix des Runeshape Combinations (Path of Exile 2, Expedition)
+=========================================================================
+
+À quoi ça sert
+--------------
+Dans le panneau "Runeshape Combinations" d'Expedition, appuie sur Ctrl+E : le prix en chaos
+(quantité x prix poe.ninja) s'affiche à droite de chaque ligne, la plus chère en doré.
+L'affichage disparaît seul au bout de 10 secondes (ou au prochain Ctrl+E si rien n'a changé).
+Si la liste défile, fais défiler puis rappuie.
+
+Lancer
+------
+1. Décompresse le zip où tu veux (garde le dossier entier : ErgoRunes.exe a besoin de ses fichiers).
+2. Double-clique sur ErgoRunes.exe. Une icône (losange doré) apparaît dans la zone de notification,
+   en bas à droite de Windows (flèche "^" si elle est cachée).
+3. Windows peut afficher "Windows a protégé votre ordinateur" (SmartScreen) : l'exe n'est pas signé.
+   Clique sur "Informations complémentaires" puis "Exécuter quand même".
+4. Pour quitter : clic droit sur l'icône, "Quitter". ErgoRunes ne démarre pas avec Windows.
+
+À savoir
+--------
+- Le jeu doit être en anglais (les noms d'objets sont comparés à ceux de poe.ninja).
+- Plein écran fenêtré ou fenêtré, toutes résolutions : la zone lue suit la fenêtre du jeu.
+  Le vrai plein écran (exclusif) peut cacher l'affichage.
+- Ctrl+E est pris tant qu'ErgoRunes tourne (même hors du jeu).
+- Les prix viennent de poe.ninja (ligue en cours), au plus une fois par heure.
+- ErgoRunes n'envoie aucune touche ni aucun clic au jeu : il lit l'écran, c'est tout.
+
+Réglages (config.json, à côté de l'exe, à modifier puis relancer)
+-------------------------------------------------------------------
+- "raccourci" : par exemple "ctrl+e", "ctrl+alt+r", "ctrl+shift+f2"
+- "ligue" : "auto" (ligue en cours) ou le nom exact, par exemple "Standard"
+- "duree_affichage_s" : durée d'affichage en secondes
+- "zone" : "auto", ou une zone forcée en pixels écran {"x": 75, "y": 223, "largeur": 735, "hauteur": 805}
+
+Journal et cache : %LOCALAPPDATA%\ErgoRunes\ (ergorunes.log, prices.json)
