@@ -31,7 +31,7 @@ DEFAULTS = {
     "ligue": "Conquerors of Wraeclast",
     # Zone lue, en pixels écran (jeu en 3840x1600 plein écran fenêtré).
     "zone": {"x": 75, "y": 223, "largeur": 735, "hauteur": 805},
-    "raccourci": "ctrl+alt+d",
+    "raccourci": "ctrl+e",
     "duree_affichage_s": 10,
     # Étiquettes de prix à droite des lignes : décalage depuis le bord droit de la zone.
     "etiquettes": {"decalage_x": 14},

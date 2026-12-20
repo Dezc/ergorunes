@@ -3,7 +3,7 @@
 Path of Exile 2, Expedition : en un raccourci, la valeur en chaos de chaque ligne du panneau
 **Runeshape Combinations**, sans chercher à la main sur poe.ninja.
 
-Ctrl+Alt+D en jeu, panneau ouvert :
+Ctrl+E en jeu, panneau ouvert :
 
 - à droite de chaque ligne du panneau, sa valeur (quantité × prix unitaire), la plus chère en doré ;
 - sur le côté droit du jeu (à gauche des objectifs de map), un tooltip qui classe les lignes de la plus chère à la
@@ -20,8 +20,8 @@ Rien ne prend le focus ni n'intercepte la souris, aucune touche n'est envoyée a
 interrogations), **Quitter**. Pas de démarrage avec Windows.
 
 Si le raccourci est déjà pris par une autre appli, une notification le signale et ErgoRunes réessaie toutes les
-30 s : il le récupère dès qu'il se libère. Sur ce PC, **Exiled Exchange 2** tient Ctrl+Alt+D (vérification de prix
-« verrouillée », `hotkeyLocked`) : soit lui retirer ce raccourci dans ses réglages, soit changer `raccourci` ici.
+30 s : il le récupère dès qu'il se libère. Le raccourci est global : tant qu'ErgoRunes tourne, Ctrl+E ne parvient plus
+aux autres applis (recherche du navigateur, par exemple).
 
 Installation (une fois) :
 
@@ -44,7 +44,7 @@ cache a plus d'une heure).
 |---|---|
 | `ligue` | ligue poe.ninja (`Conquerors of Wraeclast`) |
 | `zone` | zone lue en pixels écran : `x`, `y`, `largeur`, `hauteur` (jeu en 3840×1600) |
-| `raccourci` | `ctrl+alt+d` (modificateurs `ctrl`, `alt`, `shift`, `win` + une lettre, un chiffre ou F1 à F24) |
+| `raccourci` | `ctrl+e` (modificateurs `ctrl`, `alt`, `shift`, `win` + une lettre, un chiffre ou F1 à F24) |
 | `duree_affichage_s` | durée d'affichage (10) |
 | `etiquettes.decalage_x` | écart entre le bord droit de la zone et les étiquettes |
 | `tooltip.marge_droite`, `tooltip.haut` | position du tooltip : distance au bord droit de l'écran, haut |
