@@ -133,26 +133,58 @@ def parse_hotkey(text: str) -> tuple[int, int]:
     return mods, vk
 
 
-class HotkeyThread(threading.Thread):
-    """RegisterHotKey dans un fil avec sa propre boucle de messages."""
+ERROR_HOTKEY_ALREADY_REGISTERED = 1409
 
-    def __init__(self, hotkey: str, callback):
+
+class HotkeyThread(threading.Thread):
+    """RegisterHotKey dans un fil avec sa propre boucle de messages.
+
+    Si le raccourci est déjà pris par une autre appli, nouvel essai toutes les `retry_s` secondes :
+    il est récupéré dès qu'il se libère, sans redémarrer ErgoRunes.
+    """
+
+    def __init__(self, hotkey: str, callback, on_state=None, retry_s: float = 30.0):
         super().__init__(name="ergorunes-raccourci", daemon=True)
         self.mods, self.vk = parse_hotkey(hotkey)
         self.hotkey = hotkey
         self.callback = callback
+        self.on_state = on_state  # rappel(ok: bool) au premier échec et à la réussite
+        self.retry_s = retry_s
         self.ready = threading.Event()
         self.ok = False
+        self.error = 0
+        self._halt = threading.Event()
         self._tid = None
+
+    def _state(self, ok: bool):
+        if self.on_state:
+            try:
+                self.on_state(ok)
+            except Exception:
+                log.exception("Rappel d'état du raccourci")
 
     def run(self):
         self._tid = kernel32.GetCurrentThreadId()
-        self.ok = bool(user32.RegisterHotKey(None, 1, self.mods | MOD_NOREPEAT, self.vk))
-        if not self.ok:
-            log.error("Raccourci %s indisponible (erreur %d)", self.hotkey, ctypes.get_last_error())
-        self.ready.set()
-        if not self.ok:
+        failed = False
+        while not self._halt.is_set():
+            if user32.RegisterHotKey(None, 1, self.mods | MOD_NOREPEAT, self.vk):
+                break
+            self.error = ctypes.get_last_error()
+            if not failed:
+                failed = True
+                log.error("Raccourci %s indisponible (erreur %d), nouvel essai toutes les %g s",
+                          self.hotkey, self.error, self.retry_s)
+                self.ready.set()
+                self._state(False)
+            if self._halt.wait(self.retry_s):
+                return
+        else:
             return
+        self.ok = True
+        log.info("Raccourci %s actif", self.hotkey)
+        self.ready.set()
+        if failed:
+            self._state(True)
         msg = wintypes.MSG()
         try:
             while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
@@ -165,5 +197,6 @@ class HotkeyThread(threading.Thread):
             user32.UnregisterHotKey(None, 1)
 
     def stop(self):
+        self._halt.set()
         if self._tid:
             user32.PostThreadMessageW(self._tid, WM_QUIT, 0, 0)

@@ -68,7 +68,11 @@ class App:
 
         self.overlay = Overlay(self.root, self.cfg)
 
-        self.hotkey = winapi.HotkeyThread(self.cfg["raccourci"], lambda: self.events.put(("hotkey", None)))
+        self.hotkey = winapi.HotkeyThread(
+            self.cfg["raccourci"],
+            lambda: self.events.put(("hotkey", None)),
+            on_state=lambda ok: self.events.put(("hotkey_state", ok)),
+        )
         self.hotkey.start()
         self.hotkey.ready.wait(2)
 
@@ -81,8 +85,6 @@ class App:
         )
         self.tray.start()
         self._update_title()
-        if not self.hotkey.ok:
-            self.tray.notify(f"Raccourci {self.cfg['raccourci']} indisponible (déjà pris ?)")
         log.info("ErgoRunes prêt, raccourci %s", self.cfg["raccourci"])
 
         self.root.after(50, self._poll)
@@ -91,7 +93,18 @@ class App:
 
     def _update_title(self):
         book = self.store.snapshot()
-        self.tray.set_title(f"ErgoRunes · {self.cfg['raccourci']} · prix {format_age(book.age_s())}")
+        key = self.cfg["raccourci"] if self.hotkey.ok else f"{self.cfg['raccourci']} pris par une autre appli"
+        self.tray.set_title(f"ErgoRunes · {key} · prix {format_age(book.age_s())}")
+
+    def _on_hotkey_state(self, ok):
+        self._update_title()
+        if ok:
+            self.tray.notify(f"Raccourci {self.cfg['raccourci']} actif")
+        else:
+            self.tray.notify(
+                f"Raccourci {self.cfg['raccourci']} déjà pris par une autre appli. "
+                "Libère-le ou change « raccourci » dans config.json."
+            )
 
     # -- boucle tkinter ------------------------------------------------------
     def _poll(self):

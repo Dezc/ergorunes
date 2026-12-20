@@ -19,6 +19,10 @@ Rien ne prend le focus ni n'intercepte la souris, aucune touche n'est envoyée a
 **Rafraîchir les prix** (au plus une fois par heure), **Forcer le rafraîchissement** (5 min minimum entre deux
 interrogations), **Quitter**. Pas de démarrage avec Windows.
 
+Si le raccourci est déjà pris par une autre appli, une notification le signale et ErgoRunes réessaie toutes les
+30 s : il le récupère dès qu'il se libère. Sur ce PC, **Exiled Exchange 2** tient Ctrl+Alt+D (vérification de prix
+« verrouillée », `hotkeyLocked`) : soit lui retirer ce raccourci dans ses réglages, soit changer `raccourci` ici.
+
 Installation (une fois) :
 
 ```
