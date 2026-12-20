@@ -11,7 +11,15 @@ Rien ne prend le focus ni n'intercepte la souris, aucune touche n'est envoyée a
 
 Le client du jeu doit être **en anglais** : les noms lus sont comparés aux noms anglais de poe.ninja.
 
-## Lancement
+## Télécharger (sans Python)
+
+Prendre le zip de la dernière version dans [Releases](https://github.com/Dezc/ergorunes/releases/latest),
+le décompresser, lancer `ErgoRunes.exe`, puis Ctrl+E en jeu, panneau Runeshape ouvert. Le jeu doit être en anglais
+et en plein écran fenêtré. Windows affiche une alerte au premier lancement (exe non signé) :
+« Informations complémentaires », puis « Exécuter quand même ». Raccourci et réglages : `config.json` à côté de l'exe.
+Pour quitter : clic droit sur l'icône près de l'horloge.
+
+## Lancement (depuis les sources)
 
 `ErgoRunes.bat` (venv, sans console, une seule instance). Icône dans la zone de notification, menu :
 **Rafraîchir les prix** (au plus une fois par heure), **Forcer le rafraîchissement** (5 min minimum entre deux
