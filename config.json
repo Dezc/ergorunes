@@ -1,0 +1,35 @@
+{
+  "ligue": "Conquerors of Wraeclast",
+  "zone": {
+    "x": 75,
+    "y": 223,
+    "largeur": 735,
+    "hauteur": 805
+  },
+  "raccourci": "ctrl+alt+d",
+  "duree_affichage_s": 10,
+  "etiquettes": {
+    "decalage_x": 14
+  },
+  "tooltip": {
+    "marge_droite": 540,
+    "haut": 560
+  },
+  "seuil_rapprochement": 0.8,
+  "types_ninja": [
+    "Currency",
+    "Fragments",
+    "Runes",
+    "Ritual",
+    "Expedition",
+    "Essences",
+    "SoulCores",
+    "Idols",
+    "UncutGems",
+    "LineageSupportGems",
+    "Abyss",
+    "Delirium",
+    "Breach",
+    "Verisium"
+  ]
+}
